@@ -132,7 +132,7 @@ private final Block[] values;
 
 此外，Presto提供了connector接口，用于接入到实际的存储系统中。对接Hive的connector实现了三种：Parquet connector, ORC connector, RCFile connector。
 
-以ORC connector为例，在写入ORC file时，会将Array结构拆分为两bu写：一部分为Array结构的长度，一部分为具体元素数据，具体序列化方式通过具体类型实现，最终会将size数据和元素数据合并依次写入到一个Block中（即size和数据在同一列）
+以ORC connector为例，在写入ORC file时，会将Array结构拆分为两bu写：一部分为Array结构的长度，一部分为具体元素数据，具体序列化方式通过具体类型实现。
 
 
 来源：
