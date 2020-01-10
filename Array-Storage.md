@@ -63,16 +63,6 @@ Presto提供了一个数据存储的抽象层，实际的存储还是由底层�
 
 ![图片](https://agroup-bos.cdn.bcebos.com/5a89772e983e1b591fe78008dde36eac8b504bf5)
 
-
-Presto提供了一个数据存储的抽象层，实际的存储还是由底层的hive/Hbase...完成
-
-存储单元：
- 
- * Page： 多行数据的集合，包含多个列的数据，内部仅提供逻辑行，实际以列式存储，一个Page最大1MB，最多16*1024行数据。
- * Block：一列数据，根据不同类型的数据，通常采取不同的编码方式，每个Block对象是一个字节数组，存储一个字段的若干行。多个Block横切的一行是真实的一行数据。
-
-![图片](https://agroup-bos.cdn.bcebos.com/5a89772e983e1b591fe78008dde36eac8b504bf5)
-
 Presto支持三种结构化的数据类型: 
 
 * ARRAY：要求元素类型必须一致
