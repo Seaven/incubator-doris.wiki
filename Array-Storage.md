@@ -41,7 +41,9 @@ API上有Array push、append、pop等修改操作，MergeTree引擎的update数�
 ----
 
 来源：
+
 [https://clickhouse.yandex/docs/zh/data_types/array/](https://clickhouse.yandex/docs/zh/data_types/array/)
+
 [https://www.v2ex.com/t/580396](https://www.v2ex.com/t/580396)
 
 Array相关code：
@@ -138,6 +140,7 @@ private final Block[] values;
 来源：
 
 [https://prestodb.io/docs/current/develop/types.html](https://prestodb.io/docs/current/develop/types.html)
+
 [https://zhuanlan.zhihu.com/p/60813087](https://zhuanlan.zhihu.com/p/60813087)
 
 相关code：
