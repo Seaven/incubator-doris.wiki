@@ -174,3 +174,4 @@ Druid的数据模型包括：时间戳，维度列，指标列。其中维度列
 
 来源：
 [https://github.com/apache/druid/issues/7525](https://github.com/apache/druid/issues/7525)
+[https://druid.apache.org/docs/latest/querying/multi-value-dimensions.html](https://druid.apache.org/docs/latest/querying/multi-value-dimensions.html)
