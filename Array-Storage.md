@@ -6,14 +6,31 @@ Clickhouse支持的复合数据类型：
 * tuple（tuple只能在临时表中使用）
 * 嵌套数据类型Nested
 
-Clickhouse将所有的IO/网络输入输出流都包装成BlockStreamIO，对数据的保存和读取都是通过BlockStreamIO处理，一个Block中包括了(IColumn, IDataType, column name)，IColumn用于描述具体数据，IDataType用于数据类型的序列化/反序列化。
-
-
-## Array
-
-Array&lt;T&gt;, T可以是任意类型，包含数组类型。
-
 > ClickHouse会自动检测数组元素,并根据元素计算出存储这些元素最小的数据类型。如果在元素中存在 NULL 或存在 Nullable 类型元素，那么数组的元素类型将会变成 Nullable。
+
+
+## Mem
+Block 是表示内存中表的子集（chunk）的容器，是由三元组：(IColumn, IDataType, 列名) 构成的集合。在查询执行期间，数据是按 Block 进行处理的。如果我们有一个 Block，那么就有了数据（在 IColumn 对象中），有了数据的类型信息告诉我们如何处理该列，同时也有了列名（来自表的原始列名，或人为指定的用于临时计算结果的名字）。
+
+
+ColumnArray的数据结构：
+```
+class ColumnArray {
+private:
+	// wrappedPtr是一个copy on write的指针
+    WrappedPtr data;
+    // offset记录了每行数据在data中的偏移
+    WrappedPtr offsets;
+}
+```
+
+ColumnArray中没有确定数组元素的类型，在访问ColumnArray数据时，传入的行号需要先通过offset确定偏移，再计算取出数据。
+
+## Storage
+
+Array&lt;T&gt;, T可以是任意类型，包含数组类型，在MergeTree的存储中，Array列实际上还是一个包装类型，实际存储的序列化操作依赖具体类型T
+
+Clickhouse将所有的IO/网络输入输出流都包装成BlockStreamIO，对数据的保存和读取都是通过BlockStreamIO处理，一个Block中包括了(IColumn, IDataType, column name)，IColumn用于描述具体数据，IDataType用于数据类型的序列化/反序列化。
 
 
 Array中存储的数据包括两列：ArraySizes（Array长度，int），ArrayElements（连续的所有元素），相应的Array写入时，BlockStreamIO会分为两个，一个用于写入ArraySizes，一个用于写入ArrayElements。
@@ -26,17 +43,26 @@ Clickhouse可以支持多维嵌套的Array，比如二维的array，构成结构
 
 但是没有在MergeTree引擎中实现，需要重写datatype的serialize/deserialize方法实现
 
-一个Array的写入流程：
+Array列的写入流程：
 
 1. 根据column setting创建column写入流，由于array的数据流分为两类(sizes/element)，因此会相应创建出两个列存储数据
 2. 序列化Array sizes & 写入sizes substream
 3. 调用T类型的序列化方式写入elements substream
 
+读取流程：
+
+1. 读取ColumnArray时，需要叠加写入的Array size，计算出array的offset
+2. 通过offset和size，读取Array
+3. 调用T类型的反序列化方式读取数据
+
+> * 从Clickhouse的代码上看，写入array size列时，只写入了size，并没有对应行的offset，此处有offset效率是否会更高？
+
+
+## API
 
 API上有Array push、append、pop等修改操作，MergeTree引擎的update数据操作(ALTER TABLE)会重写相关的整个data parts（代价相当大），不确定是否可以用与修改array、nest数据
 
 > * Clickhouse的文档上看，string类型(相当于不限长度的varchar，且没有编码)实现和Array类似
-> * 从Clickhouse的代码上看，写入array size列时，只写入了size，并没有对应行的offset，此处有offset效率是否会更高？
 
 ----
 
@@ -49,9 +75,15 @@ API上有Array push、append、pop等修改操作，MergeTree引擎的update数�
 Array相关code：
 
 ```
+// 序列化相关
 dbms/src/DataTypes/DataTypeArray.cpp : 199
 dbms/src/DataTypes/IDataType.h : 59
+
+// 存储
 dbms/src/Storages/MergeTree/IMergedBlockOutputStream.cpp : 82
+
+// 数据结构
+dbms/src/Columns/ColumnArray.cpp
 ```
 
 # Presto
@@ -175,3 +207,22 @@ Druid的数据模型包括：时间戳，维度列，指标列。其中维度列
 来源：
 [https://github.com/apache/druid/issues/7525](https://github.com/apache/druid/issues/7525)
 [https://druid.apache.org/docs/latest/querying/multi-value-dimensions.html](https://druid.apache.org/docs/latest/querying/multi-value-dimensions.html)
+
+
+# Doris
+
+## Storage
+
+Array的存储实现可以参照Doris的varchar：存储一列offset和数据列
+varchar相关的处理流程：
+
+相关code：
+```
+// Segment V1
+cloumn_writer.h
+cloum_reader.h
+
+// Segment V2
+segment_v2/encoding_info.cpp
+
+```
