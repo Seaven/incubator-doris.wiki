@@ -17,7 +17,7 @@ ColumnArray的数据结构：
 ```
 class ColumnArray {
 private:
-	// wrappedPtr是一个copy on write的指针
+    // wrappedPtr是一个copy on write的指针
     WrappedPtr data;
     // offset记录了每行数据在data中的偏移
     WrappedPtr offsets;
