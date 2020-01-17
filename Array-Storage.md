@@ -17,14 +17,14 @@ ColumnArray的数据结构：
 ```
 class ColumnArray {
 private:
-    // wrappedPtr是一个copy on write的指针
+	// wrappedPtr是一个copy on write的指针
     WrappedPtr data;
     // offset记录了每行数据在data中的偏移
     WrappedPtr offsets;
 }
 ```
 
-ColumnArray中没有确定数组元素的类型，在访问ColumnArray数据时，传入的行号需要先通过offset确定偏移，再计算取出数据。
+ColumnArray中没有指定数组元素的类型，类型在Block中其他数据结构指明，在访问ColumnArray数据时，传入的行号需要先通过offset确定偏移，再计算取出数据。
 
 ## Storage
 
@@ -87,6 +87,9 @@ dbms/src/Columns/ColumnArray.cpp
 ```
 
 # Presto
+
+## MEM
+
 
 Presto提供了一个数据存储的抽象层，实际的存储还是由底层的hive/Hbase...完成
 
@@ -163,6 +166,8 @@ private final Block[] values;
 ```
 分别记录keyBlock和valueBlock，两者指向的类型和ArrayBlock中的values一样（IntArrayBlock, ByteArrayBlock......，这也是Key/Value只能是一种类型的原因），
 
+
+## Storage
 
 此外，Presto提供了connector接口，用于接入到实际的存储系统中。对接Hive的connector实现了三种：Parquet connector, ORC connector, RCFile connector。
 
