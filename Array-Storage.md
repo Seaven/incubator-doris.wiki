@@ -221,7 +221,8 @@ Array的存储实现可以参照Doris的varchar：存储一列offset和数据列
 Doris中Array的存储需要实现的：
 
 * Array&lt;T&gt;：在Segment V2实现中，不同类型的数据存储(序列化/反序列化)通过不同的encoding_page_builder实现，目前并没有嵌套的类型
-* 对于index，需要拆分Array的元素建立
+* 对于index，是需要使用Array的元素建立？还是使用整体的Array数组建立？
+* BloomFilter，meta按照Array粒度写入。
  
 相关code：
 ```
