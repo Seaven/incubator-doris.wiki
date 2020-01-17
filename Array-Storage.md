@@ -10,7 +10,7 @@ Clickhouse支持的复合数据类型：
 
 
 ## Mem
-Clickhouse的数据（计算）模型都是基于列进行的，Block 是表示内存中表的子集（chunk）的容器，是由三元组：(IColumn, IDataType, 列名) 构成的集合。在查询执行期间，数据是按 Block 进行处理的。如果我们有一个 Block，那么就有了数据（在 IColumn 对象中），有了数据的类型信息告诉我们如何处理该列，同时也有了列名（来自表的原始列名，或人为指定的用于临时计算结果的名字）。
+Block 是表示内存中表的子集（chunk）的容器，是由三元组：(IColumn, IDataType, 列名) 构成的集合。在查询执行期间，数据是按 Block 进行处理的。如果我们有一个 Block，那么就有了数据（在 IColumn 对象中），有了数据的类型信息告诉我们如何处理该列，同时也有了列名（来自表的原始列名，或人为指定的用于临时计算结果的名字）。
 
 
 ColumnArray的数据结构：
@@ -208,7 +208,6 @@ Druid的数据模型包括：时间戳，维度列，指标列。其中维度列
 
 与Clickhouse，Presto的方式不同，Druid的解析维度列通过DimensionSpec指定解析方式。
 
-
 来源：
 [https://github.com/apache/druid/issues/7525](https://github.com/apache/druid/issues/7525)
 [https://druid.apache.org/docs/latest/querying/multi-value-dimensions.html](https://druid.apache.org/docs/latest/querying/multi-value-dimensions.html)
@@ -218,9 +217,12 @@ Druid的数据模型包括：时间戳，维度列，指标列。其中维度列
 
 ## Storage
 
-Array的存储实现可以参照Doris的varchar：存储一列offset和数据列
-varchar相关的处理流程：
+Array的存储实现可以参照Doris的varchar：存储一列offset和数据列。
+Doris中Array的存储需要实现的：
 
+* Array&lt;T&gt;：在Segment V2实现中，不同类型的数据存储(序列化/反序列化)通过不同的encoding_page_builder实现，目前并没有嵌套的类型
+* 对于index，需要拆分Array的元素建立
+ 
 相关code：
 ```
 // Segment V1
