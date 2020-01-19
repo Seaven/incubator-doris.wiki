@@ -64,9 +64,40 @@ API上有Array push、append、pop等修改操作，MergeTree引擎的update数�
 
 > * Clickhouse的文档上看，string类型(相当于不限长度的varchar，且没有编码)实现和Array类似
 
-----
 
-来源：
+## 查询
+Clickhouse对array数据查询直接以`[x1, x2, ...]`数组形式显示。对于Array列join，可以使用ARRAY JOIN子句（本质上等同于INNERT JOIN）完成，查询结果会按照array子元素打平成多行结果数据。
+```
+// DDL
+CREATE TABLE arrays_test (s String, arr Array(UInt8)) ENGINE = Memory
+
+// QUERY:
+SELECT * FROM arrays_test
+
+// RESULT:
+┌──s───┬─arr──┐
+│ Hello   │ [1,2]   │
+│ World   │ [3,4,5] │
+│ Goodbye │ []      │
+└───── ┴─────┘
+
+// ARRAY JOIN子句
+SELECT s, arr, a FROM arrays_test ARRAY JOIN arr AS a
+
+// RESULT:
+┌─s──┬─arr───┬─a─┐
+│ Hello │ [1,2]   │ 1 │
+│ Hello │ [1,2]   │ 2 │
+│ World │ [3,4,5] │ 3 │
+│ World │ [3,4,5] │ 4 │
+│ World │ [3,4,5] │ 5 │
+└────┴──────┴──┘
+```
+
+> 注意：
+> group by子句，DISTINCT不支持Array列
+
+## 参考来源
 
 [https://clickhouse.yandex/docs/zh/data_types/array/](https://clickhouse.yandex/docs/zh/data_types/array/)
 
@@ -85,6 +116,8 @@ dbms/src/Storages/MergeTree/IMergedBlockOutputStream.cpp : 82
 // 数据结构
 dbms/src/Columns/ColumnArray.cpp
 ```
+
+
 
 # Presto
 
@@ -173,12 +206,38 @@ private final Block[] values;
 
 以ORC connector为例，在写入ORC file时，会将Array结构拆分为两部分数据写：一部分为Array结构的长度，一部分为具体元素数据，具体序列化方式通过具体类型实现。在实际落地为ORC file时，同样分为两列数据写。
 
+## 查询
+Array的检索上Presto与Clickhouse相似，查询array列以数组形式展现，提供UNNEST函数，用于嵌套类型数据打平。UNNSET使用多个参数时，会将参数列都扩展为与对多元素的参数列一样多的行，元素个数不足的用空值补充。
 
-来源：
+```
+// QUERY
+SELECT numbers, animals, n, a
+FROM (
+  VALUES
+    (ARRAY[2, 5], ARRAY['dog', 'cat', 'bird']),
+    (ARRAY[7, 8, 9], ARRAY['cow', 'pig'])
+) AS x (numbers, animals)
+CROSS JOIN UNNEST(numbers, animals) AS t (n, a);
+
+// RESULT
+  numbers  |     animals      |  n   |  a
+-----------+------------------+------+------
+ [2, 5]    | [dog, cat, bird] |    2 | dog
+ [2, 5]    | [dog, cat, bird] |    5 | cat
+ [2, 5]    | [dog, cat, bird] | NULL | bird
+ [7, 8, 9] | [cow, pig]       |    7 | cow
+ [7, 8, 9] | [cow, pig]       |    8 | pig
+ [7, 8, 9] | [cow, pig]       |    9 | NULL
+(6 rows)
+
+```
+
+
+## 参考来源
 
 [https://prestodb.io/docs/current/develop/types.html](https://prestodb.io/docs/current/develop/types.html)
-
 [https://zhuanlan.zhihu.com/p/60813087](https://zhuanlan.zhihu.com/p/60813087)
+[https://prestodb.io/docs/current/sql/select.html](https://prestodb.io/docs/current/sql/select.html)
 
 相关code：
 ```
@@ -204,26 +263,141 @@ ListColumnWriter.java
 
 # Druid
 
-Druid的数据模型包括：时间戳，维度列，指标列。其中维度列支持 arrays of Strings，
+Druid的数据模型包括：时间戳，维度列，指标列，其中维度列支持 arrays of Strings。
 
-与Clickhouse，Presto的方式不同，Druid的解析维度列通过DimensionSpec指定解析方式。
+Druid的解析维度列通过DimensionSpec指定解析方式。
 
-来源：
+
+## 来源：
 [https://github.com/apache/druid/issues/7525](https://github.com/apache/druid/issues/7525)
 [https://druid.apache.org/docs/latest/querying/multi-value-dimensions.html](https://druid.apache.org/docs/latest/querying/multi-value-dimensions.html)
 
+# Impala
+
+Impala支持Array，Struct，Map，而且支持嵌套类型。
+
+Array的存储分为Item和POS两列数据，可以通过SQL查看：
+```
+DESCRIBE array_demo;
++--------------+---------------------------+
+| name         | type                      |
++--------------+---------------------------+
+| id           | bigint                    |
+| name         | string                    |
+| pets         | array<string>             |
+| marriages    | array<struct<             |
+|              |   spouse:string,          |
+|              |   children:array<string>  |
+|              | >>                        |
+| places_lived | array<struct<             |
+|              |   place:string,           |
+|              |   start_year:int          |
+|              | >>                        |
+| ancestors    | map<string,array<string>> |
++--------------+---------------------------+
+
+DESCRIBE array_demo.pets;
++------+--------+
+| name | type   |
++------+--------+
+| item | string |
+| pos  | bigint |
++------+--------+
+
+DESCRIBE array_demo.marriages;
++------+--------------------------+
+| name | type                     |
++------+--------------------------+
+| item | struct<                  |
+|      |   spouse:string,         |
+|      |   children:array<string> |
+|      | >                        |
+| pos  | bigint                   |
++------+--------------------------+
+```
+
+## 限制
+
+* 多值列不能作为分区表中的分区列
+* ORDER BY，GROUP BY，HAVING或WHERE子句无法直接使用多值列/列名，必须引用多值列的元素名，例如ITEM，POS，KEY或VALUE伪列，或STRUCT中的元素字段名。
+* 最深嵌套层级为100层
+* 最多存储4000字符
+* Impala的内置函数和UDF不支持传入嵌套数据
+* 不支持使用Create Table As Select/Insert....Select这样的语句直接插入多值列
+
+## 查询
+
+与Clickhouse不同，Impala查询Array时，似乎会将多值列自动打平成多行数据，例如：
+```
+// DDL
+CREATE TABLE complex_array (country STRING, city ARRAY <STRING>) STORED AS PARQUET;
+
+// QUERY
+SELECT country, city.item FROM complex_array, complex_array.city;
+
+// RESULT
++---------+-------------+
+| country | item        |
++---------+-------------+
+| Canada  | Toronto     |
+| Canada  | Vancouver   |
+| Canada  | St. John's  |
+| Canada  | Saint John  |
+| Canada  | Montreal    |
+| Canada  | Halifax     |
+| Canada  | Winnipeg    |
+| Canada  | Calgary     |
+| Canada  | Saskatoon   |
+| Canada  | Ottawa      |
+| Canada  | Yellowknife |
+| France  | Paris       |
+| France  | Nice        |
+| France  | Marseilles  |
+| France  | Cannes      |
+| Greece  | Athens      |
+| Greece  | Piraeus     |
+| Greece  | Hania       |
+| Greece  | Heraklion   |
+| Greece  | Rethymnon   |
+| Greece  | Fira        |
++---------+-------------+
+
+```
+
+来源：
+[http://impala.apache.org/docs/build/html/topics/impala_array.html](http://impala.apache.org/docs/build/html/topics/impala_array.html)
+[http://impala.apache.org/docs/build/html/topics/impala_complex_types.html#item](http://impala.apache.org/docs/build/html/topics/impala_complex_types.html#item)
+[http://impala.apache.org/docs/build/html/topics/impala_complex_types.html#complex_sample_schema](http://impala.apache.org/docs/build/html/topics/impala_complex_types.html#complex_sample_schema)
 
 # Doris
+当前Doris上有不少ArrayType的定义，但是都比较少，缺少的功能点：
 
-## Storage
+SQL相关：
 
-Array的存储实现可以参照Doris的varchar：存储一列offset和数据列。
-Doris中Array的存储需要实现的：
+* 相关SQL语法（select，create table，in，like，join），访问API（下标？ArrayElements？）
+* 嵌套类型支持嵌套层级？
 
-* Array&lt;T&gt;：在Segment V2实现中，不同类型的数据存储(序列化/反序列化)通过不同的encoding_page_builder实现，目前并没有嵌套的类型
-* 对于index，是需要使用Array的元素建立？还是使用整体的Array数组建立？
-* BloomFilter，meta按照Array粒度写入。
- 
+执行规划相关：
+
+* Array是否支持聚合函数（MAX，MIN，COUNT....）
+* Impala对Array的实现导致Array和ScalarType类型区别很大
+
+计算相关：
+
+* 相关执行算子
+
+存储相关：
+Array的存储实现可以参考Doris的varchar：存储一列offset和数据列。
+
+* Array类型数据存储（序列化，反序列化的encoding_page_builder支持嵌套类型）
+* 对于bitmapindex，是需要使用Array的元素建立？还是使用整体的Array数组建立？
+* BloomFilter，meta按照Array粒度写入？还是使用元素建立？
+
+导入相关：
+
+* 导入格式（解析，序列化）
+
+
 相关code：
 ```
 // Segment V1
