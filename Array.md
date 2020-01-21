@@ -317,7 +317,8 @@ select count(1), tags from table group by tags
 └──────────┴──────┘
 
 // Case 2. group by with filter on multi-value
-// 虽然指定了tags = t3, 但是可以看到查询的结果包含了t1,t2,t4,t5, 是因为在where子句在group by之前执行
+// 虽然指定了tags = t3, 但是可以看到查询的结果包含了t1,t2,t4,t5, 是因为在where
+// 子句在group by之前执行
 select count(1), tags from table where tags = t3 group by tags
 // RETURN
 ┌─count(1)─┬─tags─┐
