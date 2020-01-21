@@ -270,7 +270,7 @@ Druid的解析维度列通过DimensionSpec指定解析方式。
 ## Query
 
 > 数据结构和存储Druid没有仔细看，这里以Druid多值列的查询为主
-> 这里按照理解，将Druid的文档中的query转换为对应的SQL，可能会有不对的地方，原文已经附在来源上了
+> 这里是按照理解，将Druid的文档中的query转换为对应的SQL，可能会有不对的地方，原文已经附在来源上了
 
 ```
 // data
@@ -300,8 +300,42 @@ select * from table where tags = null
 ```
 
 Group规则：
-多值列可以支持topN和groupBy查询。
+多值列可以支持topN和groupBy查询。在多值列上group时，会将array打平成多行，相当于在Array上使用了UNNSET函数。
 
+```
+// Case 1. group by without filter
+select count(1), tags from table group by tags
+// RETURN
+┌─count(1)─┬─tags─┐
+│     1    │  t1  │ 
+│     1    │  t2  │ 
+│     2    │  t3  │ 
+│     1    │  t4  │ 
+│     2    │  t5  │ 
+│     1    │  t6  │ 
+│     1    │  t7  │ 
+└──────────┴──────┘
+
+// Case 2. group by with filter on multi-value
+// 虽然指定了tags = t3, 但是可以看到查询的结果包含了t1,t2,t4,t5, 是因为在where子句在group by之前执行
+select count(1), tags from table where tags = t3 group by tags
+// RETURN
+┌─count(1)─┬─tags─┐
+│     1    │  t1  │ 
+│     1    │  t2  │ 
+│     2    │  t3  │ 
+│     1    │  t4  │ 
+│     1    │  t5  │ 
+└──────────┴──────┘
+
+// Case 3. group by with filter
+// 对于Case 2的问题，druid是使用了filtered dimension spec去做结果过滤达到目的，映射在SQL中类似在where子句中执行一个list_filter的算子，以多值列的元素而不是整个多值列值做计算
+select count(1), tags from table where list_filter(tags, 3) group by tags
+// RETURN
+┌─count(1)─┬─tags─┐
+│     2    │  t3  │ 
+└──────────┴──────┘
+```
 
 ## 来源：
 [https://github.com/apache/druid/issues/7525](https://github.com/apache/druid/issues/7525)
