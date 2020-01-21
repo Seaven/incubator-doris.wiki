@@ -330,7 +330,8 @@ select count(1), tags from table where tags = t3 group by tags
 
 // Case 3. group by with filter
 // 对于Case 2的问题，druid是使用了filtered dimension spec去做结果过滤达到目的，
-// 映射在SQL中类似在where子句中执行一个list_filter的算子，以多值列的元素而不是整个多值列值做计算
+// 映射在SQL中类似在where子句中执行一个list_filter的算子，以多值列的元素而不是
+// 整个多值列值做计算
 select count(1), tags from table where list_filter(tags, 3) group by tags
 // RETURN
 ┌─count(1)─┬─tags─┐
