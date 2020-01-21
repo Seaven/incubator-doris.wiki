@@ -75,23 +75,23 @@ CREATE TABLE arrays_test (s String, arr Array(UInt8)) ENGINE = Memory
 SELECT * FROM arrays_test
 
 // RESULT:
-┌──s───┬─arr──┐
+┌────s────┬───arr───┐
 │ Hello   │ [1,2]   │
 │ World   │ [3,4,5] │
 │ Goodbye │ []      │
-└───── ┴─────┘
+└─────────┴─────────┘
 
 // ARRAY JOIN子句
 SELECT s, arr, a FROM arrays_test ARRAY JOIN arr AS a
 
 // RESULT:
-┌─s──┬─arr───┬─a─┐
+┌───s───┬───arr───┬─a─┐
 │ Hello │ [1,2]   │ 1 │
 │ Hello │ [1,2]   │ 2 │
 │ World │ [3,4,5] │ 3 │
 │ World │ [3,4,5] │ 4 │
 │ World │ [3,4,5] │ 5 │
-└────┴──────┴──┘
+└───────┴─────────┴───┘
 ```
 
 > 注意：
