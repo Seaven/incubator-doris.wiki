@@ -267,6 +267,41 @@ Druid的数据模型包括：时间戳，维度列，指标列，其中维度列
 
 Druid的解析维度列通过DimensionSpec指定解析方式。
 
+## Query
+
+> 数据结构和存储Druid没有仔细看，这里以Druid多值列的查询为主
+> 这里按照理解，将Druid的文档中的query转换为对应的SQL，可能会有不对的地方，原文已经附在来源上了
+
+```
+// data
+{"timestamp": "2011-01-12T00:00:00.000Z", "tags": ["t1","t2","t3"]}  #row1
+{"timestamp": "2011-01-13T00:00:00.000Z", "tags": ["t3","t4","t5"]}  #row2
+{"timestamp": "2011-01-14T00:00:00.000Z", "tags": ["t5","t6","t7"]}  #row3
+{"timestamp": "2011-01-14T00:00:00.000Z", "tags": []}                #row4
+```
+
+条件过滤规则：
+
+* 值过滤器（select选择器（=），boud子句（or），in子句）匹配粒度为array中的元素
+* The Column Comparison filter will match a row if the dimensions have any overlap.
+* 空值过滤器(null or "")将匹配空元素的行
+* 逻辑表达式过滤器的行为和在单值列上相同，and需要行满足所有的条件，or需要满足任一条件，not这是任何条件都不满足
+
+example:
+```
+// Q: or子句，匹配row1, row2
+select * from table where tags = t1 or tags = t3;
+
+// Q: and子句，匹配row1
+select * from table where tags = t1 and tags = t3
+
+// Q: = 子句, 匹配row4
+select * from table where tags = null
+```
+
+Group规则：
+多值列可以支持topN和groupBy查询。
+
 
 ## 来源：
 [https://github.com/apache/druid/issues/7525](https://github.com/apache/druid/issues/7525)
