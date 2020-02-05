@@ -6,7 +6,7 @@
  * Array列支持的select子句？
  * 需要支持哪些Array操作函数？
  * 临时创建Array语法？
- * 导入数据时，array数据如何表示？
+ * 数据导入时，array数据格式？
  * Join的实现方式？
 
 # 参考思路
