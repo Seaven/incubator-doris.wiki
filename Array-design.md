@@ -1,11 +1,14 @@
+[TOC]
+ 
 # 需求
 
- * 指标列是否需要支持Array？支持的数据模型
+ * 维度列是否需要支持Array？
+ * 指标列支持的数据模型？
  * Array数据的展现形式？
  * Array列支持的select子句？
  * 需要支持哪些Array操作函数？
  * 临时创建Array语法？
- * 数据导入时，array数据格式？
+ * 导入数据时，array数据如何表示？
  * Join的实现方式？
 
 # 参考思路
@@ -30,15 +33,15 @@ CREATE TABLE complex_types_top_level
 // Clickhouse
 SELECT array(1, 2) AS x, toTypeName(x)
 
-┌──x──┬─toTypeName(array(1, 2))┐
-│ [1,2] │  Array(UInt8)           │
-└────┴───────────────┘
++--------+--------------+
+│ [1,2] │ Array(UInt8) │
++--------+--------------+
 // Clickhouse
 SELECT [1, 2] AS x, toTypeName(x)
 
-┌─ x──┬toTypeName([1, 2])─┐
-│ [1,2] │ Array(UInt8)       │
-└────┴────────────┘
++--------+--------------+
+│ [1,2] │ Array(UInt8)│
++--------+--------------+
 
 // Presto
 SELECT numbers, animals, n, a
@@ -63,11 +66,11 @@ CROSS JOIN UNNEST(numbers, animals) AS t (n, a);
 SELECT * FROM arrays_test
 
 // RESULT:
-┌───s──┬─arr──┐
++----------+----------+
 │ Hello   │ [1,2]   │
 │ World   │ [3,4,5] │
 │ Goodbye │ []      │
-└─────┴──────┘
++----------+----------+
 ```
 
 ### Impala
