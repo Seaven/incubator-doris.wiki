@@ -4,10 +4,10 @@
 
  * 指标列否需要支持Array？支持的数据模型？
  * Array数据的展现形式？
- * Array列支持的select子句？
- * 需要支持哪些Array操作函数？
+ * Array列支持的select子句(JOIN, GROUP, ORDER, DISTINCT)？
+ * Array支持的操作函数？
  * 临时创建Array语法？
- * 导入数据时，array数据如何表示？
+ * 导入格式，array数据如何表示？
 
 # 参考思路
 调研文档：
