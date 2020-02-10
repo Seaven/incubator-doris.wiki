@@ -1,31 +1,8 @@
+[TOC]
+ 
+# 需求
 
-
-   * [参考](#参考)
-      * [Array Literal](#array-literal)
-      * [SELECT语法](#select语法)
-         * [查询结果](#查询结果)
-         * [逻辑运算符（or, and, not）](#逻辑运算符or-and-not)
-         * [Join子句](#join子句)
-         * [Group By](#group-by)
-         * [ORDER BY](#order-by)
-         * [DISTINCT](#distinct)
-      * [数据导入](#数据导入)
-      * [存储](#存储)
-   * [设计](#设计)
-      * [DDL](#ddl)
-      * [Array Literal](#array-literal-1)
-      * [SELECT](#select)
-         * [运算符&amp;SELECT子句](#运算符select子句)
-         * [查询结果](#查询结果-1)
-      * [数据导入](#数据导入-1)
-      * [数据结构](#数据结构)
-         * [内存结构](#内存结构)
-         * [Description](#description)
-         * [Array Literal](#array-literal-2)
-         * [Expr](#expr)
-                                 
-
-
+Doris支持多值列。
 
 需求：
 
@@ -48,6 +25,8 @@
 
 
 # 参考
+这里只例举其他存储系统的实现以及doris可能的问题
+
 调研文档：
 [https://github.com/Seaven/incubator-doris/wiki/Array](https://github.com/Seaven/incubator-doris/wiki/Array)
 
@@ -207,20 +186,10 @@ CREATE TABLE complex_types_top_level
 )
 ```
 
-## Array Literal
-
-支持语法：
-```
-SELECT array(1, 2) AS x;
-SELECT array("1", "2") AS x;
-```
-
-**需要检查元素类型是否一致**
-
 ## SELECT
 
 ### 运算符&SELECT子句
-* JOIN/GROUP BY/ORDER BY/DISTINCT子句 **暂时不支持** Array列，需要在相关SQL子句处检查Array列
+* JOIN/GROUP BY/ORDER BY/DISTINCT子句 **暂时不支持** Array列，需要在相关SQL子句的analyze方法中是否支持array列
 * **暂时不支持** Array列直接使用逻辑运算符 和 算术运算符，算子需要检查Array列
 
 ### 查询结果
@@ -238,13 +207,10 @@ SELECT * FROM arrays_test
 +----------+----------+
 ```
 
-## 数据导入
-
-* 对于CSV，TSV，支持规则为`[xxx${listDelimiter}xxx${listDelimiter}xxx]`， listDelimiter默认为`,`
-* 对于ORCfile，Parquet已经自带支持嵌套类型
 
 
 ## 数据结构
+
 
 ### 内存结构
 参考Impala，嵌套类型的数据可以用同一个数据结构表示。
@@ -355,16 +321,45 @@ TypeDescriptor::TypeDescriptor(const std::vector<TTypeNode>& types, int* idx) :
 } 
 ```
 
-#### Array Literal
+## Array Literal
 
- FE 上ArrayLiteral
+支持语法：
 ```
-public class ArrayLiteral {
-	private List<LiteralExpr> value;
+SELECT array(1, 2) AS x;
+SELECT array("1", "2") AS x;
+```
+
+FE上需要支持ArrayLiteral
+```
+public class ArrayLiteral extends LiteralExpr {
+    private List<LiteralExpr> value;
+
+    public ArrayLiteral(List<LiteralExpr> data) {
+        value.addAll(data);
+    }
 }
 ```
 
-thift上没有直接的ArrayLiteral结构，可以复用ExprNode的层级关系表示，最终需要在get_collection_val()时，将_collection_value数组转换为collection_val格式
+由于ArrayLiteral中可能包括多个数据对象，且类型可能不同，在FE cup/jflex做语法解析时传递字符串创建比较复杂，这里通过在FE上内置一个array()的算子实现。
+
+> 需要注意：由于Array的传参个数不定，当前FE查找内置function的方式（定长的参数列表、固定的参数类型）是无法支持Array()算子的，需要在FunctionCallExpr的analyzeImpl方法中，针对嵌套类型的算子单独处理
+
+```
+public class FEFunctions {
+	// ....
+	
+    @FEFunction(name = "array", argTypes = {"LIST"}, returnType = "ARRAY")
+    public static LiteralExpr array(List<LiteralExpr> list) {
+		// 检查元素类型
+        checkType(list);
+        return new ArrayLiteral(list);
+    }
+}
+```
+
+
+
+FE传递ArrayLiteral到BE时，thift上没有直接的ArrayLiteral结构，可以复用ExprNode的层级关系表示，最终需要在get_collection_val()时，将_collection_value数组转换为collection_val格式
 
 ```
 class Literal : public Expr {
@@ -399,8 +394,7 @@ Literal::Literal(const TExprNode& node) :
 ```
 
 
-
-### Expr
+## Expr
 
 由于不支持其他子句，主要涉及修改的Expr： SlotRef，Literal，ScalarFnCall（算子），result_writer
 
@@ -419,7 +413,7 @@ CollectionVal SlotRef::get_collection_val(ExprContext *context, TupleRow * row) 
 }
 ```
 
-* ScalarFnCall：当前算子的框架下参数的Type需要增加children list，用于支持树形的Type结构。具体算子待实现。
+* ScalarFnCall：当前算子的框架下参数的Type不是树形结构，需要增加children list，用于支持树形的Type结构。具体算子待实现。
 ```
 	// udf.h
     struct TypeDesc {
@@ -497,3 +491,12 @@ int ResultWriter::add_value(TypeDescriptor type, void* item) {
 	}
 }
 ```
+
+## 数据导入
+
+* 对于CSV，TSV，支持规则为`[xxx${listDelimiter}xxx${listDelimiter}xxx]`， listDelimiter默认为`,`
+* 对于ORCfile，Parquet已经自带支持嵌套类型
+
+## 存储
+
+......
