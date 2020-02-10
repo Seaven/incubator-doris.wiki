@@ -246,49 +246,6 @@ SELECT * FROM arrays_test
 
 ## 数据结构
 
-#### Array Literal
-
- FE 上ArrayLiteral
-```
-public class ArrayLiteral {
-	private List<LiteralExpr> value;
-}
-```
-
-thift上没有直接的ArrayLiteral结构，可以复用ExprNode的层级关系表示，最终需要在get_collection_val()时，将_collection_value数组转换为collection_val格式
-
-```
-class Literal : public Expr {
-public:
-	// ....
-private:
-    ExprValue _value;
-    std::vector<Literal> _collection_value; //新增
-};
-
-Literal::Literal(const TExprNode& node) :
-        Expr(node) {
-    switch (_type.type) {
-        case TYPE_BOOLEAN:
-			// ......
-        case TYPE_TINYINT:
-			// ......
-        case TYPE_ARRAY: {
-            DCHECK_EQ(node.node_type, TExprNodeType::ARRAY_LITERAL;
-            DCHECK(node.__isset.array_literal);
-
-            for (int i = 0; i < this->children().size(); ++i) {
-                _collection_value.push_back(Literal(this->children()[i]));
-            }
-            break;
-        }
-        default:
-            break;
-            // DCHECK(false) << "Invalid type: " << TypeToString(_type.type);
-    }
-}
-```
-
 ### 内存结构
 参考Impala，嵌套类型的数据可以用同一个数据结构表示。
 
@@ -397,6 +354,51 @@ TypeDescriptor::TypeDescriptor(const std::vector<TTypeNode>& types, int* idx) :
 	// ......
 } 
 ```
+
+#### Array Literal
+
+ FE 上ArrayLiteral
+```
+public class ArrayLiteral {
+	private List<LiteralExpr> value;
+}
+```
+
+thift上没有直接的ArrayLiteral结构，可以复用ExprNode的层级关系表示，最终需要在get_collection_val()时，将_collection_value数组转换为collection_val格式
+
+```
+class Literal : public Expr {
+public:
+	// ....
+private:
+    ExprValue _value;
+    std::vector<Literal> _collection_value; //新增
+};
+
+Literal::Literal(const TExprNode& node) :
+        Expr(node) {
+    switch (_type.type) {
+        case TYPE_BOOLEAN:
+			// ......
+        case TYPE_TINYINT:
+			// ......
+        case TYPE_ARRAY: {
+            DCHECK_EQ(node.node_type, TExprNodeType::ARRAY_LITERAL;
+            DCHECK(node.__isset.array_literal);
+
+            for (int i = 0; i < this->children().size(); ++i) {
+                _collection_value.push_back(Literal(this->children()[i]));
+            }
+            break;
+        }
+        default:
+            break;
+            // DCHECK(false) << "Invalid type: " << TypeToString(_type.type);
+    }
+}
+```
+
+
 
 ### Expr
 
