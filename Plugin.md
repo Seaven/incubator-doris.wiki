@@ -423,6 +423,7 @@ ES在初始化完成PluginService后，会将plugin注册进es不同的模块中
 |热插拔|支持|否|
 |版本管理|版本更新最好重新编译|更新es需要重新安装|
 
+
 #举个栗子
 ## MySQL: ddl-rewrite Plugin
 举个栗子，安装一个MySQL的DDL重写Plugin，Plugin的实现可以从MySQL源码中plugin/ddl_rewriter/下找到。
